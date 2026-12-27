@@ -1,0 +1,50 @@
+name: Build iOS 12.5.8 IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+jobs:
+  build-ipa:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build ARM64 iOS 12 App (unsigned)
+        run: |
+          xcodebuild \
+            -project iFileExplorer.xcodeproj \
+            -scheme iFileExplorer \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            IPHONEOS_DEPLOYMENT_TARGET=12.0 \
+            ARCHS=arm64 \
+            VALID_ARCHS=arm64 \
+            ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package real unsigned IPA
+        run: |
+          mkdir -p Payload
+          cp -r build/Build/Products/Release-iphoneos/iFileExplorer.app Payload/
+          zip -r iFileExplorer-iOS12.ipa Payload
+          rm -rf Payload
+          ls -lh iFileExplorer-iOS12.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: iFileExplorer-iOS12-IPA
+          path: iFileExplorer-iOS12.ipa
